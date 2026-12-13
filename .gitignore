@@ -1,0 +1,14 @@
+# .NET build output
+**/bin/
+**/obj/
+.vs/
+
+# Angular build output and installed packages
+DocuMind.Web/node_modules/
+DocuMind.Web/dist/
+DocuMind.Web/.angular/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example

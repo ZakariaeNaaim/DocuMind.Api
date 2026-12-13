@@ -1,0 +1,167 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="DocuMind home">
+      <span class="brand-mark" aria-hidden="true">D</span>
+      <span>documind<span class="brand-ai">.ai</span></span>
+    </a>
+    <div class="topbar-meta">
+      <span class="local-indicator"><span></span> Private by design</span>
+      <span class="model-label">LOCAL AI WORKSPACE</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE, IN CONTEXT</div>
+      <h1>Answers live in<br><span>your documents.</span></h1>
+      <p class="intro-copy">Bring your team’s manuals, procedures, and notes together. Ask a question and get a grounded answer with sources you can verify.</p>
+      <div class="privacy-note"><span aria-hidden="true">●</span> Runs locally. Your documents stay on your machine.</div>
+    </section>
+
+    @if (notice(); as currentNotice) {
+      <div class="notice" [class.notice-error]="currentNotice.kind === 'error'" role="status" aria-live="polite">
+        <span>{{ currentNotice.kind === 'success' ? 'Saved' : 'Needs attention' }}</span>
+        <p>{{ currentNotice.message }}</p>
+        <button type="button" class="notice-dismiss" aria-label="Dismiss message" (click)="notice.set(null)">×</button>
+      </div>
+    }
+
+    <section class="workspace" aria-label="Document workspace">
+      <aside class="library-column">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">YOUR KNOWLEDGE BASE</div>
+            <h2>Sources <span class="count-pill">{{ documents().length }}</span></h2>
+          </div>
+          <button type="button" class="icon-button" aria-label="Refresh documents" (click)="refreshDocuments()" [disabled]="isLoadingDocuments()">↻</button>
+        </div>
+
+        <div class="source-list" aria-live="polite">
+          @if (isLoadingDocuments() && documents().length === 0) {
+            <div class="empty-library"><span class="loader"></span><p>Loading your sources…</p></div>
+          } @else if (documents().length === 0) {
+            <div class="empty-library">
+              <div class="empty-icon" aria-hidden="true">+</div>
+              <p class="empty-title">A little quiet in here.</p>
+              <p>Add a document below to start building your knowledge base.</p>
+            </div>
+          } @else {
+            @for (document of documents(); track document.sourceTitle) {
+              <article class="source-card">
+                <div class="file-badge" aria-hidden="true">DOC</div>
+                <div class="source-meta">
+                  <div class="source-title" [title]="document.sourceTitle">{{ document.sourceTitle }}</div>
+                  <div class="source-detail">{{ document.chunkCount }} {{ document.chunkCount === 1 ? 'chunk' : 'chunks' }} <span>·</span> {{ document.createdAt | date:'mediumDate' }}</div>
+                </div>
+                <button type="button" class="remove-button" [attr.aria-label]="'Remove ' + document.sourceTitle" [disabled]="deletingSource() !== null" (click)="removeDocument(document)">×</button>
+              </article>
+            }
+          }
+        </div>
+
+        <div class="ingest-section">
+          <div class="divider-label"><span>ADD TO YOUR LIBRARY</span></div>
+          <label class="drop-zone" [class.drop-active]="isDragging()" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+            <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" (change)="onFileSelected($event)">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">Drop a file here <span>or browse</span></span>
+            <span class="drop-hint">PDF, TXT, or MD · up to 10 MB</span>
+          </label>
+          @if (selectedFile(); as file) {
+            <div class="selected-file"><span class="file-badge">{{ file.name.split('.').pop()?.toUpperCase() }}</span><span>{{ file.name }}</span><button type="button" aria-label="Clear selected file" (click)="selectedFile.set(null)">×</button></div>
+            <button type="button" class="button button-primary full-width" [disabled]="isUploadingFile()" (click)="uploadSelectedFile()">
+              {{ isUploadingFile() ? 'Reading and indexing…' : 'Index this file' }}
+            </button>
+          }
+
+          <details class="paste-details">
+            <summary><span>＋</span> Or paste text instead</summary>
+            <form [formGroup]="documentForm" (ngSubmit)="addPastedText()" class="paste-form">
+              <label for="source-title">Source title</label>
+              <input id="source-title" type="text" formControlName="title" placeholder="e.g. On-call handbook" maxlength="300">
+              @if (documentForm.controls.title.touched && documentForm.controls.title.invalid) {
+                <span class="field-error">Enter a source title (up to 300 characters).</span>
+              }
+              <label for="source-content">Document text</label>
+              <textarea id="source-content" formControlName="content" rows="5" placeholder="Paste your notes or documentation…"></textarea>
+              @if (documentForm.controls.content.touched && documentForm.controls.content.invalid) {
+                <span class="field-error">Add some text to index.</span>
+              }
+              <button type="submit" class="button button-primary full-width" [disabled]="isIngestingText()">
+                {{ isIngestingText() ? 'Reading and indexing…' : 'Add text to library' }}
+              </button>
+            </form>
+          </details>
+          <p class="local-footnote"><span>⌑</span> Your files are processed locally and never sent to a cloud AI service.</p>
+        </div>
+      </aside>
+
+      <section class="chat-column" aria-label="Ask your documents">
+        <div class="chat-heading">
+          <div>
+            <div class="section-kicker">DOCUMENT Q&amp;A</div>
+            <h2>Ask your sources</h2>
+          </div>
+          <span class="grounded-badge"><span></span> GROUNDED ANSWERS</span>
+        </div>
+
+        <div class="chat-stream" aria-live="polite" aria-relevant="additions">
+          @if (messages().length === 0) {
+            <div class="chat-welcome">
+              <div class="welcome-orbit"><span></span><i></i><b></b></div>
+              <div class="section-kicker">READY WHEN YOU ARE</div>
+              <h3>What would you like<br>to find out?</h3>
+              <p>Ask a question about your sources. DocuMind searches relevant passages and answers from the evidence—not from guesses.</p>
+              <div class="suggestion-list">
+                <span>Try something like</span>
+                <button type="button" (click)="questionForm.controls.question.setValue('What are the key steps in the procedure?')">“What are the key steps in the procedure?”</button>
+                <button type="button" (click)="questionForm.controls.question.setValue('What does our policy say about escalation?')">“What does our policy say about escalation?”</button>
+              </div>
+            </div>
+          } @else {
+            @for (message of messages(); track $index) {
+              <article class="message" [class.message-user]="message.role === 'user'" [class.message-error]="message.failed">
+                <div class="message-avatar">{{ message.role === 'user' ? 'Y' : 'D' }}</div>
+                <div class="message-body">
+                  <div class="message-label">{{ message.role === 'user' ? 'YOU' : 'DOCUMIND' }}</div>
+                  <p>{{ message.text }}</p>
+                  @if (message.role === 'assistant' && message.sources?.length) {
+                    <details class="citations">
+                      <summary>{{ message.sources!.length }} {{ message.sources!.length === 1 ? 'source' : 'sources' }} <span>·</span> Show evidence</summary>
+                      <div class="citation-list">
+                        @for (source of message.sources; track source.sourceTitle + source.chunkIndex) {
+                          <article class="citation-card">
+                            <div class="citation-topline"><strong>{{ source.sourceTitle }}</strong><span>CHUNK {{ source.chunkIndex }}</span></div>
+                            <p>{{ source.content }}</p>
+                            <div class="relevance"><span>Relevance</span><div class="relevance-track"><i [style.width.%]="source.similarity * 100"></i></div><b>{{ source.similarity * 100 | number:'1.0-0' }}%</b></div>
+                          </article>
+                        }
+                      </div>
+                    </details>
+                  }
+                </div>
+              </article>
+            }
+            @if (isAsking()) {
+              <div class="thinking-state"><span class="loader"></span><span>Looking through your sources…</span></div>
+            }
+          }
+        </div>
+
+        <form class="question-composer" [formGroup]="questionForm" (ngSubmit)="askQuestion()">
+          <label for="question-input" class="visually-hidden">Ask a question about your documents</label>
+          <textarea id="question-input" formControlName="question" rows="2" maxlength="2000" placeholder="Ask a question about your documents…" (keydown.enter)="$event.preventDefault(); askQuestion()"></textarea>
+          <div class="composer-footer">
+            <span>Answers are grounded in your indexed sources.</span>
+            <button type="submit" class="send-button" [disabled]="isAsking() || questionForm.invalid" aria-label="Send question">
+              {{ isAsking() ? 'Working…' : 'Ask DocuMind' }} <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </form>
+        <p class="model-footnote">Local inference <span>·</span> Ollama <span>·</span> Sources included with every answer</p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>DOCUMIND AI</span><span>Private knowledge, thoughtfully connected.</span><span>LOCAL-FIRST · OPEN SOURCE STACK</span></footer>
+</div>
